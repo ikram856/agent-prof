@@ -351,7 +351,6 @@ $("saveprof").onclick = async () => {
     const p = await api("/api/profile", { method: "PUT", body });
     fillProfile(p);
     msg("pmsg", "Enregistré. Tout apparaîtra sur les fiches en PDF.", "ok");
-    $("sub").textContent = [p.nom, p.matiere].filter(Boolean).join(" · ") || "MEHDI 2.0";
   } catch (e) { msg("pmsg", e.message, "err"); }
 };
 

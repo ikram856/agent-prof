@@ -312,7 +312,7 @@ function setMode(m) {
       try { conv = (await api("/api/conv/presentation", { method: "POST", body: { mode, question: q } })).conv; render(); }
       catch (e) { MEHDI.bubble(chat, "bot", "⚠️ " + e.message); }
     };
-    c.appendChild(b);
+    c.prepend(b);   // toujours en premier
   }
   conv = null; render();
   loadConv().catch(e => MEHDI.bubble(chat, "bot", "⚠️ " + e.message));
