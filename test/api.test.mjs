@@ -268,27 +268,19 @@ test("le professeur voit l'historique de tous les élèves", async () => {
 });
 
 /* ---------- Résumés de séance ---------- */
-test("l'élève fait le résumé de sa séance (gardé, pas refait pour rien)", async () => {
-  const r = await sara.post("/api/conv/summary", { mode: "debat" });
-  assert.equal(r.status, 200);
-  assert.match(r.data.summary.texte, /Résumé pour élève : 1 question/, "écrit pour l'élève, à partir de ses messages (sans le message caché)");
-  const avant = mock.stats.plainRequests;
-  const r2 = await sara.post("/api/conv/summary", { mode: "debat" });
-  assert.equal(r2.data.summary.updated, r.data.summary.updated, "même résumé");
-  assert.equal(mock.stats.plainRequests, avant, "aucun nouvel appel à l'IA");
+test("résumé de séance : réservé au prof, gardé et pas refait pour rien", async () => {
+  assert.equal((await sara.post("/api/conv/summary", { mode: "debat" })).status, 403, "les élèves n'ont pas de résumé");
   const { conv } = (await sara.get("/api/conv?mode=debat")).data;
-  assert.equal(conv.summary.texte, r.data.summary.texte, "le résumé revient avec la conversation");
-  assert.equal((await sara.post("/api/conv/summary", { mode: "quiz" })).status, 404, "pas de conversation, pas de résumé");
-});
-
-test("le prof a son propre bilan ; un autre élève ne peut pas résumer la conversation", async () => {
-  const { conv } = (await sara.get("/api/conv?mode=debat")).data;
-  assert.equal((await yassine.post("/api/conv/summary", { id: conv.id })).status, 404);
   const r = await prof.post("/api/conv/summary", { id: conv.id });
   assert.equal(r.status, 200);
-  assert.match(r.data.summary.texte, /Résumé pour prof/);
+  assert.match(r.data.summary.texte, /Résumé pour prof : 1 question/, "à partir des messages de l'élève (sans le message caché)");
+  const avant = mock.stats.plainRequests;
+  const r2 = await prof.post("/api/conv/summary", { id: conv.id });
+  assert.equal(r2.data.summary.updated, r.data.summary.updated, "même résumé");
+  assert.equal(mock.stats.plainRequests, avant, "aucun nouvel appel à l'IA");
   assert.match((await prof.get("/api/history/one?id=" + conv.id)).data.conv.summary.texte, /pour prof/);
-  assert.match((await sara.get("/api/history/one?id=" + conv.id)).data.conv.summary.texte, /pour élève/, "l'élève garde sa version");
+  assert.equal((await sara.get("/api/history/one?id=" + conv.id)).data.conv.summary, null, "l'élève ne voit pas le bilan du prof");
+  assert.equal((await prof.post("/api/conv/summary", { id: "inconnu" })).status, 404);
 });
 
 test("résumé de la séance d'une classe : toutes les questions du jour, pour le prof seulement", async () => {
@@ -350,20 +342,38 @@ test("seule une vraie image PNG est acceptée comme signature", async () => {
   assert.equal((await prof.put("/api/profile", { signature: "data:image/png;base64,iVBORw0KGgo=" })).status, 200);
 });
 
-test("le prof personnalise ses documents : établissement, année, couleur, logo, cachet", async () => {
+test("le prof personnalise ses documents : établissement, année, couleur, logo", async () => {
   const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==";
-  const r = await prof.put("/api/profile", { etablissement: "Collège Ibn Sina", annee: "2026-2027", couleur: "#AA3300", pied: "Bon courage !", logoEcole: png, cachet: png });
+  const r = await prof.put("/api/profile", { etablissement: "Collège Ibn Sina", annee: "2026-2027", couleur: "#AA3300", pied: "Bon courage !", logoEcole: png });
   assert.equal(r.status, 200);
   const p = (await sara.get("/api/profile")).data;
   assert.equal(p.etablissement, "Collège Ibn Sina");
   assert.equal(p.couleur, "#aa3300");
-  assert.equal(p.cachet, png);
+  assert.equal(p.logoEcole, png);
   assert.equal((await prof.put("/api/profile", { couleur: "red;background:url(x)" })).status, 400);
   // un « PNG » qui n'en est pas un (ici un GIF déguisé) est refusé
   assert.equal((await prof.put("/api/profile", { logoEcole: "data:image/png;base64,R0lGODlhAQABAAAAACw=" })).status, 400);
-  assert.equal((await prof.put("/api/profile", { cachet: "https://site-pirate.example/cachet.png" })).status, 400);
-  assert.equal((await prof.put("/api/profile", { cachet: "" })).status, 200, "on peut retirer le cachet");
+  assert.equal((await prof.put("/api/profile", { logoEcole: "https://site-pirate.example/logo.png" })).status, 400);
+  assert.equal((await prof.put("/api/profile", { logoEcole: "" })).status, 200, "on peut retirer le logo");
   assert.equal((await sara.put("/api/profile", { etablissement: "Pirate" })).status, 403);
+});
+
+test("bouton « Qui est M. Mehdi ? » : toujours là, et la présentation du prof s'affiche telle quelle, sans IA", async () => {
+  const x = client(); await connecter(x, "Sara Benali");
+  const def = await x.post("/api/conv/presentation", { mode: "quiz", question: "Qui est M. Mehdi ?" });
+  assert.equal(def.status, 200, "sans texte du prof : présentation simple faite avec son profil");
+  assert.match(def.data.conv.messages.at(-1).text, /ton professeur/);
+  const texte = "Je suis M. Mehdi Belhaj, professeur de SVT. <b>Pas de HTML</b>";
+  assert.equal((await prof.put("/api/profile", { presentation: texte })).status, 200);
+  assert.equal((await prof.put("/api/profile", { bouton: "Qui est prof Mehdi ?" })).status, 200);
+  assert.equal((await x.get("/api/me")).data.profile.bouton, "Qui est prof Mehdi ?");
+  const avant = mock.stats.plainRequests + mock.stats.cachedRequests;
+  const r = await x.post("/api/conv/presentation", { mode: "quiz", question: "Qui est M. Mehdi ?" });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data.conv.messages.slice(-2).map(m => m.text), ["Qui est M. Mehdi ?", texte]);
+  assert.equal(mock.stats.plainRequests + mock.stats.cachedRequests, avant, "aucun appel à l'IA");
+  assert.equal((await x.get("/api/conv?mode=quiz")).data.conv.messages.length, 4, "gardé dans la conversation");
+  assert.equal((await sara.put("/api/profile", { presentation: "Pirate" })).status, 403);
 });
 
 /* ---------- Attaques classiques ---------- */

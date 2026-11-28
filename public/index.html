@@ -158,7 +158,7 @@ body.proj .res b{font-size:44px}
     </div>
   </div>
 
-  <div class="card" id="aide">
+  <div class="card" id="aide" hidden>
     <h3>📝 Résumé de la séance</h3>
     <p class="hint" id="sumhint" style="margin-top:0">L’IA résume ce que tu as appris d’après tes questions et ses réponses.</p>
     <button class="btn wide" id="sumb">✨ Faire le résumé</button>
@@ -304,6 +304,16 @@ function setMode(m) {
   document.body.classList.toggle("debat", m === "debat");
   const c = $("chips"); c.innerHTML = "";
   MODES[m].chips.forEach(t => { const b = document.createElement("button"); b.textContent = t; b.onclick = () => send(t); c.appendChild(b); });
+  {
+    const q = me?.profile?.bouton || "Qui est mon prof ?";
+    const b = document.createElement("button"); b.textContent = "👨‍🏫 " + q;
+    b.onclick = async () => {
+      if (busy) return;
+      try { conv = (await api("/api/conv/presentation", { method: "POST", body: { mode, question: q } })).conv; render(); }
+      catch (e) { MEHDI.bubble(chat, "bot", "⚠️ " + e.message); }
+    };
+    c.appendChild(b);
+  }
   conv = null; render();
   loadConv().catch(e => MEHDI.bubble(chat, "bot", "⚠️ " + e.message));
 }
@@ -502,6 +512,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !b
   isProf = me.role === "prof";
   document.body.classList.toggle("isprof", isProf);
   $("profLesson").hidden = !isProf;
+  $("aide").hidden = !isProf;
   if (isProf) $("sumhint").textContent = "Bilan de cette conversation : points abordés, difficultés, conseil pour la suite (le sondage est inclus).";
   $("msg").placeholder = isProf ? "Écris un message (projeté au tableau)…" : "Écris ta question ou ton argument…";
   // Boutons en haut : séance en cours + projection (prof)

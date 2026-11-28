@@ -139,7 +139,7 @@ async function open(id) {
       try { showSum((await api("/api/conv/summary", { method: "POST", body: { id } })).summary); }
       catch (e) { showSum(conv.summary); alert(e.message); }
     };
-    if (conv.pending || n < 2) sb.hidden = true;
+    if (conv.pending || n < 2 || me.role !== "prof") sb.hidden = true;
     head.appendChild(box);
     const msgs = document.createElement("div"); msgs.id = "msgs";
     for (const m of conv.messages) MEHDI.bubble(msgs, m.role === "user" ? (conv.role === "prof" ? "prof" : "eleve") : "bot", m.text, MEHDI.fmtDate(m.t));

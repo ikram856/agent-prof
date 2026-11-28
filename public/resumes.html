@@ -31,7 +31,7 @@
 .sheet .sig > div{text-align:center;min-width:230px}
 .sheet .sig .zone{position:relative;height:100px;display:flex;align-items:center;justify-content:center}
 .sheet .sig .zone img{max-height:90px;max-width:230px}
-.sheet .sig .zone img.cachet{position:absolute;right:-10px;top:-6px;max-height:110px;max-width:110px;opacity:.85}
+
 .sheet .sig .line{border-top:1px solid #11233d;padding-top:4px;font-weight:600}
 .sheet .foot{margin-top:18px;font-size:11px;color:#5d6f87;text-align:center}
 .carte-box{border:1px solid #d9e4f2;border-radius:12px;padding:8px;background:#fff}
@@ -182,7 +182,6 @@ function drawSheet() {
   sd.appendChild(lab);
   const zone = document.createElement("div"); zone.className = "zone";
   if (profile.signature) { const im = new Image(); im.src = profile.signature; im.alt = "Signature"; zone.appendChild(im); }
-  if (profile.cachet) { const im = new Image(); im.src = profile.cachet; im.alt = "Cachet"; im.className = "cachet"; zone.appendChild(im); }
   sd.appendChild(zone);
   const line = document.createElement("div"); line.className = "line"; line.textContent = profile.nom || "Le professeur";
   sd.appendChild(line); sig.appendChild(sd); s.appendChild(sig);

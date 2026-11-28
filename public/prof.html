@@ -18,10 +18,10 @@ td select{padding:5px 8px}
 .seg{display:flex;gap:4px;background:var(--bg);border-radius:12px;padding:4px;margin:10px 0 8px}
 .seg button{flex:1;border:0;background:none;border-radius:9px;padding:8px;font:inherit;font-size:14px;cursor:pointer;color:inherit}
 .seg button.on{background:var(--card,#fff);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
-.typed{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px}
+.typed{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px;margin-top:8px}
 .typed button{background:#fff;color:#11233d;border:2px solid var(--bd);border-radius:10px;padding:6px;font-size:26px;cursor:pointer;min-height:64px}
 .typed button.on{border-color:var(--ac)}
-.imgs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.imgs{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}
 @media (max-width:600px){.imgs{grid-template-columns:1fr}}
 .imgs > div{border:1px solid var(--bd);border-radius:12px;padding:8px;text-align:center;font-size:13px}
 .imgs .pv{height:70px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:8px;margin:6px 0;color:#8a99ad}
@@ -67,7 +67,7 @@ input[type=color]{width:100%;height:42px;padding:2px;border-radius:10px}
 
     <div class="card full" id="doccard">
       <h2>✍️ Mes documents : signature, logo, en-tête</h2>
-      <p class="muted" style="font-size:14px;margin-top:0">Tout ce qui est ici apparaît sur les fiches de résumé en PDF et sur les fiches de connexion des élèves. <a href="/resumes.html">Voir une fiche</a></p>
+      <p class="muted" style="font-size:14px;margin-top:0">Ce qui est ici apparaît sur les fiches de résumé en PDF, sur les fiches de connexion et dans la présentation aux élèves. <a href="/resumes.html">Voir une fiche</a></p>
       <div class="row">
         <div style="flex:2;min-width:160px"><label for="nom">Nom du professeur</label><input id="nom" maxlength="80" placeholder="Ex : M. Mehdi Belhaj"></div>
         <div style="flex:1;min-width:120px"><label for="mat">Matière</label><input id="mat" maxlength="60" placeholder="SVT"></div>
@@ -75,32 +75,33 @@ input[type=color]{width:100%;height:42px;padding:2px;border-radius:10px}
         <div style="flex:1;min-width:110px"><label for="annee">Année scolaire</label><input id="annee" maxlength="20" placeholder="2026-2027"></div>
         <div style="width:80px"><label for="coul">Couleur</label><input type="color" id="coul" value="#1d6cb3"></div>
       </div>
+      <div class="row">
+        <div style="flex:1;min-width:200px"><label for="bouton">Texte du bouton chez les élèves</label><input id="bouton" maxlength="40" placeholder="Qui est mon prof ?"></div>
+      </div>
+      <label for="presen">Ma présentation pour les élèves (affichée quand ils cliquent sur ce bouton)</label>
+      <textarea id="presen" maxlength="1500" style="min-height:90px" placeholder="Ex : Je suis M. Mehdi Belhaj, professeur de SVT au collège… J’aime… Mon conseil pour réussir en SVT…"></textarea>
+      <div class="hint" style="margin:2px 0 0">Elle s’affiche telle quelle quand un élève clique sur le bouton. Si tu la laisses vide, une présentation simple est faite avec ton nom et ta matière.</div>
       <label for="pied">Phrase en bas des fiches (facultatif)</label>
       <input id="pied" maxlength="140" placeholder="Ex : Révise un peu chaque jour, tu vas y arriver !">
 
       <label style="margin-top:14px">Ma signature</label>
       <div class="seg" role="tablist">
-        <button type="button" data-t="import" class="on">📁 Importer une image</button>
+        <button type="button" data-t="import" class="on">📷 Photo de ma signature</button>
         <button type="button" data-t="type">⌨️ Écrire mon nom</button>
-        <button type="button" data-t="draw">✍️ Dessiner</button>
       </div>
       <div data-p="import">
         <p class="hint" style="margin:0">Signe sur une feuille blanche, prends-la en photo (ou scanne-la), puis choisis l’image : le fond blanc est retiré tout seul.</p>
         <button class="btn sec" id="sigimp" type="button" style="margin-top:6px">📁 Choisir la photo de ma signature</button>
       </div>
       <div data-p="type" hidden>
-        <input id="sigtxt" maxlength="40" placeholder="Ton nom, tel que tu signes (ex : M. Belhaj)">
+        <input id="sigtxt" maxlength="40" placeholder="1. Écris ton nom, tel que tu signes (ex : M. Belhaj)">
+        <div class="hint" style="margin:8px 0 0">2. Choisis le style d’écriture :</div>
         <div class="typed" id="typed"></div>
-      </div>
-      <div data-p="draw" hidden>
-        <canvas id="pad" width="800" height="340"></canvas>
-        <button class="btn sec mini" id="clear" type="button" style="margin-top:6px">🧽 Effacer</button>
       </div>
 
       <div class="imgs">
         <div><b>Signature</b><div class="pv" id="pv-signature">aucune</div><div class="row"><button class="btn sec mini" type="button" data-del="signature">🗑️ Retirer</button></div></div>
         <div><b>Logo de l’établissement</b><div class="pv" id="pv-logoEcole">aucun</div><div class="row"><button class="btn sec mini" type="button" data-imp="logoEcole">📁 Choisir</button><button class="btn sec mini" type="button" data-del="logoEcole">🗑️</button></div></div>
-        <div><b>Cachet</b><div class="pv" id="pv-cachet">aucun</div><div class="row"><button class="btn sec mini" type="button" data-imp="cachet">📁 Choisir</button><button class="btn sec mini" type="button" data-del="cachet">🗑️</button></div></div>
       </div>
       <input type="file" id="imgfile" accept="image/png,image/jpeg,image/webp" hidden>
       <div class="row" style="margin-top:12px"><button class="btn" id="saveprof" type="button">💾 Enregistrer</button></div>
@@ -224,7 +225,7 @@ async function loadLessons() {
   }
 }
 
-/* ---------- Mes documents : signature, logo, cachet ---------- */
+/* ---------- Mes documents : signature, logo, présentation ---------- */
 let prof = {};                 // profil enregistré
 const pending = {};            // images modifiées pas encore enregistrées
 let sigMode = "import";
@@ -234,9 +235,9 @@ function showImg(k) {
   if (v) { const im = new Image(); im.src = v; im.alt = ""; pv.appendChild(im); }
   else pv.textContent = k === "signature" ? "aucune" : "aucun";
 }
-const allImgs = () => ["signature", "logoEcole", "cachet"].forEach(showImg);
+const allImgs = () => ["signature", "logoEcole"].forEach(showImg);
 
-/* Prépare une image : fond clair rendu transparent (signature, cachet), recadrage, taille raisonnable */
+/* Prépare une image : fond clair rendu transparent (signature), recadrage, taille raisonnable */
 function prepareImage(file, { transparent, maxW, maxH }) {
   return new Promise((ok, ko) => {
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return ko(new Error("Choisis une image JPG, PNG ou WEBP. (Photo d’iPhone en HEIC : fais une capture d’écran de la photo.)"));
@@ -286,7 +287,7 @@ function prepareImage(file, { transparent, maxW, maxH }) {
     rd.readAsDataURL(file);
   });
 }
-const IMG_OPTS = { signature: { transparent: true, maxW: 600, maxH: 220 }, cachet: { transparent: true, maxW: 400, maxH: 400 }, logoEcole: { transparent: false, maxW: 500, maxH: 300 } };
+const IMG_OPTS = { signature: { transparent: true, maxW: 600, maxH: 220 }, logoEcole: { transparent: false, maxW: 500, maxH: 300 } };
 let imgTarget = null;
 $("sigimp").onclick = () => { imgTarget = "signature"; $("imgfile").click(); };
 document.querySelectorAll("[data-imp]").forEach(b => b.onclick = () => { imgTarget = b.dataset.imp; $("imgfile").click(); });
@@ -306,7 +307,16 @@ document.querySelectorAll(".seg button").forEach(b => b.onclick = () => {
 });
 
 /* Signature écrite avec une police manuscrite (polices déjà présentes sur l'ordinateur) */
-const FONTS = ["'Segoe Script', 'Brush Script MT', cursive", "'Lucida Handwriting', 'Segoe Script', cursive", "'Brush Script MT', 'Comic Sans MS', cursive"];
+/* Polices manuscrites livrées avec Windows ; seules celles réellement installées sont proposées */
+const FONTS = ["Segoe Script", "Lucida Handwriting", "Brush Script MT", "Ink Free", "Segoe Print", "Freestyle Script", "Edwardian Script ITC", "Mistral"]
+  .filter(f => document.fonts.check("20px '" + f + "'", "Ab") && fontReally(f)).map(f => "'" + f + "', cursive");
+if (!FONTS.length) FONTS.push("cursive");
+/* document.fonts.check répond « oui » même pour une police absente : on compare la largeur avec une police de secours */
+function fontReally(f) {
+  const g = document.createElement("canvas").getContext("2d"), t = "Mehdi Belhaj signature";
+  g.font = "40px monospace"; const a = g.measureText(t).width;
+  g.font = "40px '" + f + "', monospace"; return g.measureText(t).width !== a;
+}
 let fontIdx = 0, typedOn = false;   // typedOn : la signature en attente vient de « Écrire mon nom »
 function typedPNG(text, font) {
   const c = document.createElement("canvas"), g = c.getContext("2d");
@@ -328,46 +338,18 @@ function renderTyped() {
 }
 $("sigtxt").oninput = () => { if (typedOn) { pending.signature = typedPNG($("sigtxt").value.trim() || "Signature", FONTS[fontIdx]); showImg("signature"); } renderTyped(); };
 
-/* Dessin à la souris ou au doigt */
-const pad = $("pad"), ctx = pad.getContext("2d");
-let drawing = false, last = null;
-function pos(e) { const r = pad.getBoundingClientRect(); return { x: (e.clientX - r.left) * pad.width / r.width, y: (e.clientY - r.top) * pad.height / r.height }; }
-function clearPad() { ctx.clearRect(0, 0, pad.width, pad.height); }
-pad.addEventListener("pointerdown", e => { drawing = true; last = pos(e); pad.setPointerCapture(e.pointerId); });
-pad.addEventListener("pointermove", e => {
-  if (!drawing) return;
-  const p = pos(e);
-  ctx.strokeStyle = "#11233d"; ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.lineJoin = "round";
-  ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke();
-  last = p;
-});
-["pointerup", "pointercancel"].forEach(ev => pad.addEventListener(ev, () => { if (drawing) { drawing = false; const v = padPNG(); if (v) { pending.signature = v; typedOn = false; showImg("signature"); } } }));
-$("clear").onclick = () => { clearPad(); delete pending.signature; showImg("signature"); };
-/* Recadre le dessin autour du tracé (PNG transparent) */
-function padPNG() {
-  const d = ctx.getImageData(0, 0, pad.width, pad.height).data;
-  let x0 = pad.width, y0 = pad.height, x1 = 0, y1 = 0;
-  for (let y = 0; y < pad.height; y++) for (let x = 0; x < pad.width; x++)
-    if (d[(y * pad.width + x) * 4 + 3] > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  if (x1 <= x0) return "";
-  const m = 8, w = x1 - x0 + m * 2, h = y1 - y0 + m * 2;
-  const c = document.createElement("canvas"); c.width = w; c.height = h;
-  c.getContext("2d").drawImage(pad, x0 - m, y0 - m, w, h, 0, 0, w, h);
-  return c.toDataURL("image/png");
-}
-
 function fillProfile(p) {
   prof = p;
   $("nom").value = p.nom || ""; $("mat").value = p.matiere || ""; $("etab").value = p.etablissement || "";
-  $("annee").value = p.annee || ""; $("pied").value = p.pied || ""; $("coul").value = p.couleur || "#1d6cb3";
+  $("annee").value = p.annee || ""; $("pied").value = p.pied || ""; $("coul").value = p.couleur || "#1d6cb3"; $("presen").value = p.presentation || ""; $("bouton").value = p.bouton || "";
   for (const k in pending) delete pending[k];
   typedOn = false; allImgs();
 }
 $("saveprof").onclick = async () => {
-  const body = { nom: $("nom").value, matiere: $("mat").value, etablissement: $("etab").value, annee: $("annee").value, pied: $("pied").value, couleur: $("coul").value, ...pending };
+  const body = { nom: $("nom").value, matiere: $("mat").value, etablissement: $("etab").value, annee: $("annee").value, pied: $("pied").value, couleur: $("coul").value, presentation: $("presen").value, bouton: $("bouton").value, ...pending };
   try {
     const p = await api("/api/profile", { method: "PUT", body });
-    fillProfile(p); clearPad();
+    fillProfile(p);
     msg("pmsg", "Enregistré. Tout apparaîtra sur les fiches en PDF.", "ok");
     $("sub").textContent = [p.nom, p.matiere].filter(Boolean).join(" · ") || "MEHDI 2.0";
   } catch (e) { msg("pmsg", e.message, "err"); }
