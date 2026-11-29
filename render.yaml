@@ -1,0 +1,32 @@
+# Déploiement de MEHDI 2.0 sur Render (https://render.com) — « New + » → « Blueprint » → ce dépôt.
+# Les secrets (clé Gemini, mot de passe du prof) ne sont JAMAIS écrits ici : Render les demande à la création.
+services:
+  - type: web
+    name: mehdi-2-0
+    runtime: node
+    region: frankfurt            # le serveur le plus proche du Maroc
+    plan: standard               # 2 Go de RAM, 1 CPU : une classe entière peut se connecter en même temps
+    branch: main
+    autoDeploy: true             # chaque envoi sur GitHub met le site à jour tout seul
+    buildCommand: npm ci --omit=dev --ignore-scripts
+    startCommand: node server.mjs
+    healthCheckPath: /api/health
+    disk:                        # les données (comptes, conversations, leçons) restent après chaque mise à jour
+      name: donnees
+      mountPath: /var/data
+      sizeGB: 2
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATA_DIR
+        value: /var/data/data
+      - key: COURS_DIR
+        value: /var/data/cours
+      - key: COOKIE_SECURE      # le site est en HTTPS : cookies sécurisés + HSTS
+        value: "1"
+      - key: TRUST_PROXY        # vraie adresse des visiteurs derrière le proxy de Render
+        value: "1"
+      - key: GEMINI_API_KEY     # demandé à la création (secret)
+        sync: false
+      - key: PROF_PASSWORD      # mot de passe du prof dès le départ : personne d'autre ne peut créer le compte
+        sync: false
