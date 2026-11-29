@@ -46,8 +46,20 @@ cp .env.example .env      # then put your Gemini key in .env (never commit it)
 npm start
 ```
 
+On Windows you can simply double-click **`lancer.bat`**: it installs the modules on first run, creates `.env` from `.env.example` and starts the server.
+
+A fresh clone has no data: conversations, student accounts, lessons and the teacher profile live in `data/` and `cours/`, which are never pushed to GitHub. To move an existing installation, copy those two folders (and `.env`) to the new PC.
+
 Open http://localhost:3000. On first launch you create the teacher password, then add classes and their students in **⚙️ Espace prof**.
 Students on the same Wi-Fi use the computer's local address, e.g. `http://192.168.1.25:3000`.
+
+## Deploy (Render + custom domain)
+
+`render.yaml` describes the whole service: Frankfurt region, Standard plan, a 2 GB persistent disk mounted at `/var/data` for `data/` and `cours/`, HTTPS cookies, health check on `/api/health`, and auto-deploy on every push to `main`.
+
+1. On Render: **New + → Blueprint**, pick this repository.
+2. Fill the two secrets Render asks for: `GEMINI_API_KEY` and `PROF_PASSWORD` (so nobody else can create the teacher account on the public site).
+3. Once live, add the custom domain in the service settings and create the DNS records Render shows (DNS only, no proxy).
 
 ## Tests
 

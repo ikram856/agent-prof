@@ -10,12 +10,25 @@ import { extractText, getDocumentProxy } from "unpdf";
 
 /* =====================================================================
    MEHDI 2.0 — serveur
-   - comptes : 1 professeur + 1 compte par classe (l'élève donne son prénom)
+   - comptes : 1 professeur + 1 compte (identifiant + mot de passe) par élève
    - conversations enregistrées ici, par élève, visibles par le prof
    - résumés de cours (texte + carte mentale) modifiables par le prof
    ===================================================================== */
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
+
+/* Lecture du fichier .env s'il existe (marche avec toutes les versions de Node, et le serveur
+   démarre quand même sans .env, par exemple juste après un clone ou sur un hébergeur).
+   Une variable déjà définie (hébergeur, tests) n'est jamais écrasée. */
+try {
+  for (const line of fs.readFileSync(path.join(dir, ".env"), "utf8").split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
+    if (!m || line.trim().startsWith("#")) continue;
+    let v = m[2];
+    if (/^(["']).*\1$/.test(v)) v = v.slice(1, -1);
+    if (process.env[m[1]] === undefined) process.env[m[1]] = v;
+  }
+} catch { /* pas de .env : on continue */ }
 // Dossiers modifiables par variables d'environnement (utile pour les tests et l'hébergement)
 const COURS = process.env.COURS_DIR || path.join(dir, "cours");
 const DATA = process.env.DATA_DIR || path.join(dir, "data");
@@ -24,12 +37,23 @@ const RESUMES = path.join(DATA, "resumes");
 const SEANCES = path.join(DATA, "seances");     // résumés de séance d'une classe (prof)
 for (const d of [COURS, DATA, CONVS, RESUMES, SEANCES]) fs.mkdirSync(d, { recursive: true });
 
-const KEY = process.env.GEMINI_API_KEY;
-if (!KEY) console.error("ATTENTION : GEMINI_API_KEY est vide. Lance le serveur avec : node --env-file=.env server.mjs");
+const KEY = /^(ta_cle|your_key|$)/.test(process.env.GEMINI_API_KEY || "") ? "" : process.env.GEMINI_API_KEY;   // la valeur d'exemple compte comme « pas de clé »
+if (!KEY) console.error("ATTENTION : pas de clé Gemini. Copie .env.example en .env et mets ta clé après GEMINI_API_KEY= (l'IA ne répondra pas sans elle).");
 const PORT = process.env.PORT || 3000;
 const GEMINI_BASE = (process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, "");
 // En production derrière HTTPS : COOKIE_SECURE=1 (cookie « Secure » + HSTS)
 const HTTPS = process.env.COOKIE_SECURE === "1";
+// Derrière l'hébergeur (Render), toutes les requêtes arrivent par son proxy : on lit la vraie adresse de l'élève
+// dans X-Forwarded-For. Le proxy AJOUTE l'adresse qu'il voit à la fin de la liste ; le début peut être inventé par le client,
+// donc on prend la DERNIÈRE adresse. À n'activer (TRUST_PROXY=1) que derrière un proxy.
+const TRUST_PROXY = process.env.TRUST_PROXY === "1";
+function clientIp(req) {
+  if (TRUST_PROXY) {
+    const last = String(req.headers["x-forwarded-for"] || "").split(",").map(x => x.trim()).filter(Boolean).pop();
+    if (last && net.isIP(last)) return last;
+  }
+  return req.socket.remoteAddress || "";
+}
 const MODELS = [
   // Modèles « Flash-Lite » d'abord : les plus rapides et les moins surchargés
   process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
@@ -147,10 +171,10 @@ const ownerKey = s => s.role === "prof" ? "prof" : "u:" + s.studentId;
 /* Limite les essais de mot de passe : 10 erreurs / 10 min par adresse ET par compte
    (en classe tous les élèves ont la même adresse : un élève qui se trompe ne bloque pas les autres) */
 const tries = new Map();
-function tooManyTries(ip) {
+function tooManyTries(ip, max = 10) {
   const t = tries.get(ip);
   if (!t || Date.now() - t.t > 600e3) return false;
-  return t.n >= 10;
+  return t.n >= max;
 }
 function badTry(ip) {
   const t = tries.get(ip);
@@ -623,6 +647,8 @@ const route = (method, p, opts, fn) => { routes[method + " " + p] = { ...opts, f
 // opts.auth : "any" (connecté), "prof" (prof seulement) ; absent = public
 
 /* --- Connexion --- */
+/* Pour l'hébergeur : vérifie que le serveur répond (aucune donnée) */
+route("GET", "/api/health", {}, async () => [200, { ok: true }]);
 route("GET", "/api/me", {}, async ({ s }) => {
   const base = { setup: !config.profHash };
   if (!s) return [401, { error: "Non connecté.", ...base }];
@@ -644,16 +670,18 @@ route("POST", "/api/setup", {}, async ({ req }) => {
 route("POST", "/api/login", {}, async ({ req, ip }) => {
   const b = await readJSONBody(req);
   const key = ip + "|" + (b.role === "prof" ? "prof" : "eleve|" + String(b.login || "").trim().toLowerCase().slice(0, 60));
-  if (tooManyTries(key)) throw httpError(429, "Trop d'essais. Attends 10 minutes avant de réessayer.");
+  // En plus de la limite par adresse : 50 erreurs / 10 min sur un même compte, toutes adresses confondues
+  const keyAll = "*|" + key.slice(key.indexOf("|") + 1);
+  if (tooManyTries(key) || tooManyTries(keyAll, 50)) throw httpError(429, "Trop d'essais. Attends 10 minutes avant de réessayer.");
   if (b.role === "prof") {
-    if (!(await checkPw(b.password, config.profHash))) { badTry(key); throw httpError(401, "Mot de passe incorrect."); }
+    if (!(await checkPw(b.password, config.profHash))) { badTry(key); badTry(keyAll); throw httpError(401, "Mot de passe incorrect."); }
     log("Connexion du professeur");
     return [200, { ok: true }, { "Set-Cookie": createSession({ role: "prof" }, 24 * 7) }];
   }
   if (!String(b.login || "").trim() || !b.password) throw httpError(400, "Tape ton identifiant et ton mot de passe.");
   const e = findLogin(b.login);
   // Même message que l'identifiant existe ou non : on ne révèle pas quels comptes existent
-  if (!e || !findClass(e.classId) || !(await checkPw(b.password, e.hash))) { badTry(key); throw httpError(401, "Identifiant ou mot de passe incorrect."); }
+  if (!e || !findClass(e.classId) || !(await checkPw(b.password, e.hash))) { badTry(key); badTry(keyAll); throw httpError(401, "Identifiant ou mot de passe incorrect."); }
   e.lastLogin = new Date().toISOString(); saveStudents();
   log("Connexion élève :", e.name, "(" + findClass(e.classId).name + ")");
   return [200, { ok: true }, { "Set-Cookie": createSession({ role: "eleve", studentId: e.id }, 12) }];
@@ -1165,8 +1193,10 @@ function currentCSP() {
     const hashes = new Set();
     for (const f of files) {
       const html = fs.readFileSync(path.join(PUBLIC, f), "utf8");
+      // Le navigateur transforme les fins de ligne Windows (CRLF) en LF avant de calculer l'empreinte :
+      // on fait pareil, sinon un projet cloné sous Windows (git autocrlf) a tous ses scripts bloqués.
       for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))
-        hashes.add("'sha256-" + crypto.createHash("sha256").update(m[1], "utf8").digest("base64") + "'");
+        hashes.add("'sha256-" + crypto.createHash("sha256").update(m[1].replace(/\r\n?/g, "\n"), "utf8").digest("base64") + "'");
     }
     cspCache = { key, value: CSP_PARTS.join("; ").replace("{HASHES}", [...hashes].join(" ")) };
   }
@@ -1210,7 +1240,7 @@ async function handle(req, res) {
   if (r) {
     if (req.method !== "GET" && !sameOrigin(req)) return json(res, 403, { error: "Requête refusée (origine différente)." });
     const s = getSession(req);
-    const ip = req.socket.remoteAddress || "";
+    const ip = clientIp(req);
     try {
       if (r.auth && !s) throw httpError(401, "Connecte-toi d'abord.");
       if (r.auth === "prof" && s.role !== "prof") throw httpError(403, "Réservé au professeur.");

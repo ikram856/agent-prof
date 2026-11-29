@@ -49,7 +49,20 @@
   /* En-tête commun + vérification de la connexion */
   M.init = async function (page, { profOnly } = {}) {
     let me;
-    try { me = await M.api("/api/me"); } catch { return new Promise(() => {}); }
+    try { me = await M.api("/api/me"); }
+    catch (e) {
+      // Ne pas laisser une page vide sans explication : on affiche le problème
+      if (!/login\.html$/.test(location.href)) {
+        const top = $("top"); top.innerHTML = "";
+        const box = document.createElement("div");
+        box.style.cssText = "padding:10px 4px;color:#b42318;font-weight:600";
+        box.textContent = "⚠️ MEHDI 2.0 ne répond pas correctement (" + e.message + "). Vérifie que la fenêtre noire du serveur est ouverte et sans erreur, puis recharge la page (Ctrl + F5).";
+        const retry = document.createElement("button"); retry.textContent = "🔄 Réessayer"; retry.style.marginLeft = "10px";
+        retry.onclick = () => location.reload();
+        box.appendChild(retry); top.appendChild(box);
+      }
+      return new Promise(() => {});
+    }
     if (profOnly && me.role !== "prof") { location.href = "/"; return new Promise(() => {}); }
     M.me = me;
     const top = $("top");

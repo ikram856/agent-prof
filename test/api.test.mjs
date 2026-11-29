@@ -5,6 +5,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import crypto from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import net from "node:net";
@@ -87,6 +88,24 @@ test("les en-têtes de sécurité sont envoyés sur les pages et l'API", async (
     assert.equal(headers.get("x-frame-options"), "DENY");
     assert.equal(headers.get("referrer-policy"), "no-referrer");
   }
+});
+
+test("chaque script des pages est autorisé par la CSP, même avec des fins de ligne Windows", async () => {
+  const csp = (await anonyme.get("/login.html")).headers.get("content-security-policy");
+  for (const f of fs.readdirSync(path.join(ROOT, "public")).filter(f => f.endsWith(".html"))) {
+    const html = fs.readFileSync(path.join(ROOT, "public", f), "utf8");
+    for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+      // le navigateur calcule l'empreinte après avoir remplacé CRLF par LF
+      const h = crypto.createHash("sha256").update(m[1].replace(/\r\n?/g, "\n")).digest("base64");
+      assert.ok(csp.includes("'sha256-" + h + "'"), f + " : script bloqué par la CSP");
+    }
+  }
+});
+
+test("contrôle de santé pour l'hébergeur : répond sans session ni donnée", async () => {
+  const r = await anonyme.get("/api/health");
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data, { ok: true });
 });
 
 /* ---------- Premier lancement et connexion ---------- */

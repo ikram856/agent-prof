@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node --env-file=.env server.mjs",
+    "start": "node server.mjs",
     "test": "node --test test/api.test.mjs",
     "audit": "npm audit --omit=dev --audit-level=high"
   },

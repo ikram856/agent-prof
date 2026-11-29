@@ -1,0 +1,9 @@
+# Fins de ligne identiques sur tous les PC (évite les pages bloquées après un clone sous Windows)
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.pdf binary
+*.pptx binary
